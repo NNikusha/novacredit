@@ -642,10 +642,15 @@ table{border-collapse:collapse}
 <td style="padding:13px 14px;color:{{ r.typeColor }}">{{ r.type }}</td>
 <td style="padding:13px 14px;color:var(--muted)">{{ r.entity }}</td>
 <td style="padding:13px 18px;text-align:right;white-space:nowrap">
+<sc-if value="{{ r.hasFile }}" hint-placeholder-val="{{ true }}">
 <a href="{{ r.href }}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:7px;color:var(--accent-700);font-weight:500">
 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 11l5 5 5-5M4 21h16"></path></svg>
 pdf <span style="color:var(--muted);font-weight:400;font-variant-numeric:tabular-nums lining-nums">{{ r.size }}</span>
 </a>
+</sc-if>
+<sc-if value="{{ r.noFile }}" hint-placeholder-val="{{ false }}">
+<span style="color:var(--muted);font-size:15px">{{ rt.unavailable }}</span>
+</sc-if>
 </td>
 </tr>
 </sc-for>
@@ -664,10 +669,15 @@ pdf <span style="color:var(--muted);font-weight:400;font-variant-numeric:tabular
 <span style="border:1px solid var(--border);border-radius:3px;padding:1px 7px">{{ r.type }}</span>
 <span style="border:1px solid var(--border);border-radius:3px;padding:1px 7px">{{ r.entity }}</span>
 </div>
+<sc-if value="{{ r.hasFile }}" hint-placeholder-val="{{ true }}">
 <a href="{{ r.href }}" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border:1px solid var(--accent);border-radius:4px;color:var(--accent-700);font-weight:500;text-decoration:none">
 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 11l5 5 5-5M4 21h16"></path></svg>
 {{ rt.download }} · pdf {{ r.size }}
 </a>
+</sc-if>
+<sc-if value="{{ r.noFile }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;align-items:center;justify-content:center;min-height:48px;border:1px dashed var(--border);border-radius:4px;color:var(--muted)">{{ rt.unavailable }}</div>
+</sc-if>
 </div>
 </sc-for>
 </div>
@@ -803,9 +813,28 @@ function buildReports() {
   [2, 3, 4].forEach(q => raw.push({ y: 2025, q, type: 'quarterly' }));
   raw.push({ y: 2026, q: 1, type: 'quarterly' }, { y: 2025, type: 'combined' });
   raw.push({ y: 2026, q: 2, type: 'quarterly' });
-  raw.push({ y: 2026, q: 3, type: 'quarterly', file: 'reports/2026-q3-financial-statements.pdf', size: '2.0 MB' });
+  raw.push({ y: 2026, q: 3, type: 'quarterly' });
+
+  // PDFs we actually have, keyed 'year-quarter' or 'year-type'. Rows not listed here show "not yet available".
+  const FILES = {
+    '2023-4': ['reports/2023-q4-financial-statements.pdf', '2.0 MB'],
+    '2024-1': ['reports/2024-q1-financial-statements.pdf', '1.0 MB'],
+    '2024-2': ['reports/2024-q2-financial-statements.pdf', '1.0 MB'],
+    '2024-3': ['reports/2024-q3-financial-statements.pdf', '1.4 MB'],
+    '2024-4': ['reports/2024-q4-financial-statements.pdf', '2.0 MB'],
+    '2025-1': ['reports/2025-q1-financial-statements.pdf', '2.0 MB'],
+    '2025-2': ['reports/2025-q2-financial-statements.pdf', '3.6 MB'],
+    '2025-3': ['reports/2025-q3-financial-statements.pdf', '2.0 MB'],
+    '2025-4': ['reports/2025-q4-financial-statements.pdf', '1.8 MB'],
+    '2026-1': ['reports/2026-q1-financial-statements.pdf', '1.2 MB'],
+    '2026-2': ['reports/2026-q2-financial-statements.pdf', '2.0 MB'],
+    '2026-3': ['reports/2026-q3-financial-statements.pdf', '2.0 MB'],
+    '2024-combined': ['reports/2024-financial-and-management-report.pdf', '2.3 MB'],
+    '2025-combined': ['reports/2025-financial-and-management-report.pdf', '1.9 MB']
+  };
 
   return raw.map((r, i) => {
+    const f = FILES[r.y + '-' + (r.type === 'quarterly' ? r.q : r.type)];
     const entity = r.y <= 2017 ? 'nova' : 'miso';
     let ka, en, periodKa, periodEn, sortKey;
     if (r.type === 'quarterly') {
@@ -833,8 +862,8 @@ function buildReports() {
     return {
       id: 'r' + i, y: r.y, q: r.q || 0, type: r.type, entity, sortKey,
       ka, en, periodKa, periodEn,
-      href: r.file || '#',
-      size: r.size || (0.6 + ((i * 37) % 44) / 10).toFixed(1) + ' MB'
+      href: f ? f[0] : '',
+      size: f ? f[1] : ''
     };
   }).sort((a, b) => b.sortKey - a.sortKey);
 }
@@ -844,13 +873,13 @@ const RT = {
   ka: { title: 'რეპორტინგი', lede: 'ფინანსური და მმართველობითი ანგარიშგებები 2011 წლიდან. ყველა დოკუმენტი PDF ფორმატშია.',
     year: 'წელი', quarter: 'კვარტალი', type: 'დოკუმენტის ტიპი', entity: 'იურიდიული პირი', all: 'ყველა',
     search: 'ძიება დასახელებით', colTitle: 'დოკუმენტის დასახელება', colPeriod: 'პერიოდი', colType: 'ტიპი', colEntity: 'იურიდიული პირი', colDl: 'ჩამოტვირთვა',
-    download: 'ჩამოტვირთვა', results: 'ნაპოვნია', of: '-დან', docs: 'დოკუმენტი', clear: 'ფილტრის გასუფთავება',
+    download: 'ჩამოტვირთვა', unavailable: 'მალე დაემატება', results: 'ნაპოვნია', of: '-დან', docs: 'დოკუმენტი', clear: 'ფილტრის გასუფთავება',
     emptyTitle: 'შედეგი ვერ მოიძებნა', emptyBody: 'შეცვალეთ ფილტრი ან გაასუფთავეთ არჩეული პარამეტრები.',
     annual: 'წლიური', q1: 'I', q2: 'II', q3: 'III', q4: 'IV' },
   en: { title: 'Reporting', lede: 'Financial and management reports since 2011. All documents are PDF files.',
     year: 'Year', quarter: 'Quarter', type: 'Document type', entity: 'Legal entity', all: 'All',
     search: 'Search by title', colTitle: 'Document', colPeriod: 'Period', colType: 'Type', colEntity: 'Legal entity', colDl: 'Download',
-    download: 'Download', results: 'Showing', of: 'of', docs: 'documents', clear: 'Clear filters',
+    download: 'Download', unavailable: 'Coming soon', results: 'Showing', of: 'of', docs: 'documents', clear: 'Clear filters',
     emptyTitle: 'No documents found', emptyBody: 'Adjust the filters or clear the selected parameters.',
     annual: 'Annual', q1: 'I', q2: 'II', q3: 'III', q4: 'IV' }
 };
@@ -1233,6 +1262,8 @@ class Component extends DCLogic {
       entity: ENTITY[r.entity][lang],
       size: r.size,
       href: r.href,
+      hasFile: !!r.href,
+      noFile: !r.href,
       typeColor: r.type === 'quarterly' ? 'var(--muted)' : 'var(--ink)'
     }));
   }
